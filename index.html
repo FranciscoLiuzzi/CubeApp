@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1d22">
+<title>Cube Manabase Solver</title>
+<style>
+:root{--bg:#f3f1ea;--card:#fff;--text:#1d1d1b;--muted:#6f6d65;--line:#e0ddd2;--accent:#2f4b73;--accent-text:#fff;--bad:#b3261e;--bar:#fff;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121214;--card:#1c1d21;--text:#ecebe6;--muted:#9a988f;--line:#2e3036;--accent:#8fb0d9;--accent-text:#10141a;--bad:#f2867e;--bar:#1c1d21}}
+:root[data-theme="dark"]{--bg:#121214;--card:#1c1d21;--text:#ecebe6;--muted:#9a988f;--line:#2e3036;--accent:#8fb0d9;--accent-text:#10141a;--bad:#f2867e;--bar:#1c1d21}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;padding:16px 14px 170px;max-width:520px;margin-inline:auto}
+h1{font-size:1.25rem;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
+.lbl{font-size:.75rem;color:var(--muted);margin-bottom:6px;display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;height:46px}
+.step button{width:46px;height:100%;border:0;background:transparent;font-size:1.4rem}
+.step button:active{background:var(--line)}
+.step output{flex:1;text-align:center;font-weight:600;font-size:1.05rem}
+.seg{display:flex;gap:4px}
+.seg button{flex:1;height:44px;border:1px solid var(--line);background:transparent;border-radius:10px;font-weight:600}
+.seg button.on{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#fff}
+.color{border-left:6px solid var(--c)}
+.head{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.head .name{display:flex;align-items:center;gap:8px;font-weight:600}
+.dot{width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:.8rem;font-weight:700}
+.head .seg{width:60%}
+.body{margin-top:14px;display:grid;gap:14px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.color.off{opacity:.6}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.small{font-size:.8rem;color:var(--muted)}
+.warn{color:var(--bad);font-weight:600;font-size:.9rem;margin-bottom:6px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--bar);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 18px rgba(0,0,0,.12)}
+#bar .in{max-width:520px;margin:auto}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.topbar h1{margin:4px 0}
+.burger{width:46px;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:1.3rem}
+.menu{display:grid;gap:6px}
+.menu button{height:48px;border:1px solid var(--line);border-radius:12px;background:transparent;text-align:left;padding:0 14px}
+.menu button.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.picks{display:flex;gap:8px}
+.pick{flex:1;height:52px;border-radius:14px;border:2px solid var(--c);background:transparent;color:var(--c);font-weight:700;font-size:1.1rem}
+.pick.on{background:var(--c);color:#fff}
+input[type=text]{width:100%;height:46px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit}
+.primary{width:100%;height:54px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-text);font-weight:700;font-size:1.05rem}
+.primary:disabled{opacity:.4}
+.two{display:flex;gap:10px}
+.big-btn{flex:1;height:56px;border-radius:14px;border:0;font-weight:700;font-size:1.1rem;color:#fff}
+.big-btn.win{background:#2f7d4f}
+.big-btn.loss{background:#b3452f}
+.big-btn.next{background:var(--accent);color:var(--accent-text)}
+.big-btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;padding:10px 0 0}
+.dots{display:inline-flex;gap:4px;vertical-align:middle}
+.dot.sm{width:20px;height:20px;font-size:.65rem}
+.row.open{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;font:inherit;padding:10px 0}
+.row.open:last-child{border-bottom:0}
+.srow{display:flex;align-items:center;gap:10px;padding:5px 0}
+.bar{flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%}
+b.w{color:#3a9a60}
+b.l{color:#d0624a}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes drop{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.enter{animation:rise .28s ease both}
+.card.menu{animation:drop .18s ease both}
+.bar i{transform-origin:left;animation:grow .6s ease both}
+button{transition:transform .1s}
+button:active{transform:scale(.96)}
+.dot svg,.pick svg,.chip svg{display:block}
+.chip{display:inline-flex;align-items:center;gap:6px}
+.editbox{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.link.del{color:var(--bad);display:block}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{background:var(--c);color:#fff;border-radius:999px;padding:8px 14px;font-size:1.05rem}
+.chip b{font-size:1.25rem}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div id="app"></div>
+<div id="bar"><div class="in" id="barin"></div></div>
+
+<script>
+// ---------- MATH CORE (unchanged) ----------
+function comb(n, k) {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = r * (n - k + i) / i;
+  return r;
+}
+function pAtLeast(N, S, n, k) {
+  let missing = 0;
+  for (let i = 0; i < k; i++) missing += comb(S, i) * comb(N - S, n - i) / comb(N, n);
+  return 1 - missing;
+}
+function minSources(N, n, k, target) {
+  for (let S = k; S <= N; S++) if (pAtLeast(N, S, n, k) >= target) return S;
+  return N;
+}
+function distribute(slots, weights) {
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (slots <= 0 || total <= 0) return weights.map(() => 0);
+  const exact = weights.map(w => slots * w / total);
+  const out = exact.map(Math.floor);
+  let left = slots - out.reduce((a, b) => a + b, 0);
+  exact.map((e, i) => [e - Math.floor(e), i]).sort((a, b) => b[0] - a[0])
+    .forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+  return out;
+}
+
+// ---------- STATE ----------
+// Everything the screen shows comes from this one object.
+const COLORS = [
+  {id:"W", name:"White", basic:"Plains",   hex:"#a98a2e"},
+  {id:"U", name:"Blue",  basic:"Island",   hex:"#3f78b0"},
+  {id:"B", name:"Black", basic:"Swamp",    hex:"#6e5a7a"},
+  {id:"R", name:"Red",   basic:"Mountain", hex:"#c0553f"},
+  {id:"G", name:"Green", basic:"Forest",   hex:"#4a8556"},
+];
+// p = hardest card pips, t = cast by turn, l = land sources, r = rocks/dorks, w = total pips
+const S = {deck:40, lands:17, nonbasic:4, target:90,
+  W:{on:true,p:2,t:4,l:2,r:1,w:14}, U:{on:true,p:1,t:2,l:1,r:0,w:8},
+  B:{on:false,p:1,t:3,l:0,r:0,w:0}, R:{on:false,p:1,t:3,l:0,r:0,w:0}, G:{on:false,p:1,t:3,l:0,r:0,w:0},
+  view:"mana", menu:false,
+  cube:{phase:"setup", name:"", colors:[], opp:"", oppDeck:"", oppColors:[], matches:[]},
+  history:[],
+  openCube:null,
+  edit:null};   // view = which screen is showing, menu = is the menu open
+
+// ---------- CUBE MODE ----------
+// phase: "setup" (choose colors) -> "match" (enter opponent, press Win/Loss) -> "after" (Next match / Finish cube)
+const KEY = "cube-app-v1";
+function save() { try { localStorage.setItem(KEY, JSON.stringify({cube: S.cube, history: S.history})); } catch (e) {} }
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d) { S.cube = d.cube; S.history = d.history; } } catch (e) {} }
+load();
+
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
+const dots = ids => `<span class="dots">${ids.map(id => `<span class="dot sm" style="--c:${COLORS.find(c => c.id === id).hex}">${icon(id, 13)}</span>`).join("")}</span>`;
+const pickBtns = (attr, chosen) => COLORS.map(c =>
+  `<button class="pick ${chosen.includes(c.id) ? "on" : ""}" style="--c:${c.hex}" ${attr}="${c.id}" aria-label="${c.name}">${icon(c.id, 24)}</button>`).join("");
+function toggleIn(list, id) { const i = list.indexOf(id); if (i >= 0) list.splice(i, 1); else list.push(id); }
+
+function cubeAct(act) {
+  const c = S.cube;
+  if (act === "start") { c.phase = "match"; c.matches = []; }
+  if (act === "win" || act === "loss") {
+    c.matches.push({opp: c.opp.trim() || "Unknown", oppDeck: c.oppDeck.trim(), oppColors: [...c.oppColors],
+                    result: act === "win" ? "W" : "L", date: new Date().toISOString()});
+    c.phase = "after";
+  }
+  if (act === "next") { c.opp = ""; c.oppDeck = ""; c.oppColors = []; c.phase = "match"; }
+  if (act === "undo") {                      // take the last result back and edit it
+    const m = c.matches.pop();
+    c.opp = m.opp === "Unknown" ? "" : m.opp; c.oppDeck = m.oppDeck; c.oppColors = m.oppColors; c.phase = "match";
+  }
+  if (act === "finish") {                    // move this cube into history and start fresh
+    S.history.push({name: c.name, colors: c.colors, matches: c.matches, date: new Date().toISOString()});
+    S.cube = {phase:"setup", name:"", colors:[], opp:"", oppDeck:"", oppColors:[], matches:[]};
+  }
+}
+
+// Text boxes save into the state as you type (no redraw, so the keyboard stays open).
+document.addEventListener("input", e => {
+  const f = e.target.dataset.field;
+  if (e.target.dataset.edit && S.edit) S.edit[e.target.dataset.edit] = e.target.value;
+  if (f) { S.cube[f] = e.target.value; save(); }
+});
+
+function renderCube() {
+  const c = S.cube;
+  const wins = c.matches.filter(m => m.result === "W").length, losses = c.matches.length - wins;
+
+  if (c.phase === "setup" && S.openCube !== null && S.history[S.openCube]) return cubeDetail(S.history[S.openCube], S.openCube);
+  if (c.phase === "setup") {
+    const past = S.history.length ? `<div class="card"><span class="lbl">Past cubes</span>${S.history.map((h, i) => [h, i]).reverse().map(([h, i]) => {
+      const w = h.matches.filter(m => m.result === "W").length;
+      return `<button class="row open" data-open="${i}"><span>${esc(h.name || "Untitled")}<br>${dots(h.colors)}</span><b>${w}–${h.matches.length - w} ›</b></button>`;
+    }).join("")}</div>` : "";
+    return {
+      html: `<div class="card"><span class="lbl">Your colors</span><div class="picks">${pickBtns("data-cc", c.colors)}</div></div>
+        <div class="card"><span class="lbl">Deck name (optional)</span><input type="text" data-field="name" value="${esc(c.name)}" placeholder="e.g. Grixis Control"></div>` + past,
+      bar: `<button class="primary" data-act="start" ${c.colors.length ? "" : "disabled"}>Start cube</button>`
+    };
+  }
+
+  const head = `<div class="card"><b>${esc(c.name || "Untitled cube")}</b> ${dots(c.colors)}
+    <div class="small">Match ${c.matches.length + (c.phase === "match" ? 1 : 0)} · record ${wins}–${losses}</div></div>`;
+  const list = c.matches.length ? `<div class="card"><span class="lbl">This cube</span>${c.matches.map(m =>
+    `<div class="row"><span>${esc(m.opp)}<br><span class="small">${esc(m.oppDeck || "—")}</span> ${dots(m.oppColors)}</span><b>${m.result === "W" ? "Win" : "Loss"}</b></div>`).join("")}</div>` : "";
+
+  if (c.phase === "match") {
+    return {
+      html: head + `<div class="card"><span class="lbl">Opponent</span><input type="text" data-field="opp" list="opps" value="${esc(c.opp)}" placeholder="Name"><datalist id="opps">${oppNames().map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+        <span class="lbl" style="margin-top:12px">Their deck (optional)</span><input type="text" data-field="oppDeck" value="${esc(c.oppDeck)}" placeholder="e.g. Mono red aggro">
+        <span class="lbl" style="margin-top:12px">Their colors</span><div class="picks">${pickBtns("data-oc", c.oppColors)}</div></div>` + list,
+      bar: `<div class="two"><button class="big-btn win" data-act="win">Win</button><button class="big-btn loss" data-act="loss">Loss</button></div>`
+    };
+  }
+
+  const last = c.matches[c.matches.length - 1];
+  return {
+    html: head + list,
+    bar: `<div class="small">${last.result === "W" ? "Win" : "Loss"} against ${esc(last.opp)} recorded.</div>
+      <div class="two" style="margin-top:8px"><button class="big-btn next" data-act="next">Next match</button><button class="big-btn ghost" data-act="finish">Finish cube</button></div>
+      <button class="link" data-act="undo">Undo</button>`
+  };
+}
+
+// ---------- LOOKS: mana icons, redraw helpers ----------
+// Simple icons drawn by hand as SVG paths (24x24 grid). They use currentColor, so CSS decides the color.
+const ICONS = {
+  W: '<circle cx="12" cy="12" r="3.4"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M18 6l-2.1 2.1M8.1 15.9L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>',
+  U: '<path d="M12 4.5C12 4.5 6.5 10.4 6.5 14.3a5.5 5.5 0 0011 0C17.5 10.4 12 4.5 12 4.5z"/>',
+  B: '<path fill-rule="evenodd" d="M12 5C8.7 5 6.2 7.3 6.2 10.4c0 1.9 1 3.3 2.3 4.1V18h7v-3.5c1.3-.8 2.3-2.2 2.3-4.1C17.8 7.3 15.3 5 12 5zM9.6 9.4a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM14.4 9.4a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/>',
+  R: '<path d="M12 4C12.6 6.7 11 7.8 9.8 9.3 8.7 10.7 8 12 8 13.6a4 4 0 008 0c0-1.4-.6-2.4-1.3-3.3-.2 1.1-.8 1.8-1.5 2C13.8 9.6 13.4 6.7 12 4z"/>',
+  G: '<path d="M12 4L7.5 10.5H10L6.5 15.5H11V19.5H13V15.5H17.5L14 10.5H16.5Z"/>'
+};
+const icon = (id, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${ICONS[id]}</svg>`;
+
+// Only touch the page if the HTML really changed (so animations don't replay for nothing).
+function setHTML(id, html) { const el = $(id); if (el._h !== html) { el.innerHTML = html; el._h = html; } }
+// Restart the slide-in animation on an element.
+function replay(ids) { ids.forEach(id => { const el = $(id); el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); }); }
+let lastKey, prevOn = {};   // lastKey = which screen we drew last, prevOn = which colors were already on
+
+// ---------- EDIT / DELETE A MATCH (in a finished cube) ----------
+function matchRow(m, ci, mi) {
+  const e = S.edit;
+  if (e && e.ci === ci && e.mi === mi) return `<div class="editbox">
+    <span class="lbl">Opponent</span><input type="text" data-edit="opp" list="opps" value="${esc(e.opp)}"><datalist id="opps">${oppNames().map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+    <span class="lbl" style="margin-top:10px">Their deck</span><input type="text" data-edit="oppDeck" value="${esc(e.oppDeck)}">
+    <span class="lbl" style="margin-top:10px">Their colors</span><div class="picks">${pickBtns("data-ec", e.oppColors)}</div>
+    <span class="lbl" style="margin-top:10px">Result</span>
+    <div class="seg"><button class="${e.result === "W" ? "on" : ""}" data-ed="res" data-v="W">Win</button><button class="${e.result === "L" ? "on" : ""}" data-ed="res" data-v="L">Loss</button></div>
+    <div class="two" style="margin-top:14px"><button class="big-btn next" data-ed="save">Save</button><button class="big-btn ghost" data-ed="cancel">Cancel</button></div>
+    ${e.confirm ? `<button class="link del" data-ed="delete">Tap again to delete this match</button>` : `<button class="link del" data-ed="ask">Delete match</button>`}</div>`;
+  return `<button class="row open" data-ed="edit" data-mi="${mi}"><span>${esc(m.opp)}<br><span class="small">${esc(m.oppDeck || "—")}</span> ${dots(m.oppColors)}</span><b class="${m.result === "W" ? "w" : "l"}">${m.result === "W" ? "Win" : "Loss"} ›</b></button>`;
+}
+
+function editAct(a, el) {
+  const cube = S.history[S.openCube];
+  if (a === "edit") {
+    const mi = +el.dataset.mi, m = cube.matches[mi];
+    S.edit = {ci: S.openCube, mi, opp: m.opp === "Unknown" ? "" : m.opp, oppDeck: m.oppDeck, oppColors: [...m.oppColors], result: m.result, confirm: false};
+  } else if (a === "res") S.edit.result = el.dataset.v;
+  else if (a === "ask") S.edit.confirm = true;       // first tap on Delete only asks for confirmation
+  else if (a === "cancel") S.edit = null;
+  else if (a === "save") {
+    const m = cube.matches[S.edit.mi];
+    m.opp = S.edit.opp.trim() || "Unknown"; m.oppDeck = S.edit.oppDeck.trim(); m.oppColors = S.edit.oppColors; m.result = S.edit.result;
+    S.edit = null;
+  } else if (a === "delete") { cube.matches.splice(S.edit.mi, 1); S.edit = null; }
+}
+
+// ---------- STATS ----------
+const GUILDS = {WU:"Azorius", UB:"Dimir", BR:"Rakdos", RG:"Gruul", WG:"Selesnya", WB:"Orzhov", UR:"Izzet", BG:"Golgari", WR:"Boros", UG:"Simic",
+  WUG:"Bant", WUB:"Esper", UBR:"Grixis", BRG:"Jund", WRG:"Naya", WBG:"Abzan", WUR:"Jeskai", UBG:"Sultai", WBR:"Mardu", URG:"Temur"};
+const comboKey = ids => [...ids].sort((a, b) => "WUBRG".indexOf(a) - "WUBRG".indexOf(b)).join("");   // always W,U,B,R,G order
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+
+// Opponent names seen so far (case-insensitive), used to suggest names while typing.
+function oppNames() {
+  const seen = {};
+  [...S.history.flatMap(h => h.matches), ...S.cube.matches].forEach(m => {
+    const k = m.opp.toLowerCase();
+    if (m.opp !== "Unknown" && !seen[k]) seen[k] = m.opp;
+  });
+  return Object.values(seen);
+}
+
+function cubeDetail(h, ci) {
+  const w = h.matches.filter(m => m.result === "W").length;
+  return {
+    html: `<div class="card"><b>${esc(h.name || "Untitled")}</b> ${dots(h.colors)}
+      <div class="small">${new Date(h.date).toLocaleDateString()} · ${w}–${h.matches.length - w} · ${h.matches.length} matches</div></div>
+      <div class="card"><span class="lbl">Matchups</span>${h.matches.map(m =>
+        matchRow(m, ci, h.matches.indexOf(m))).join("")}</div>`,
+    bar: `<button class="primary" data-open="">Back to cubes</button>`
+  };
+}
+
+function renderStats() {
+  const cubes = S.history;
+  if (!cubes.length) return `<div class="card"><b>No finished cubes yet</b><p class="small">Finish a cube on the Cube tab and your stats show up here.</p></div>`;
+  // One flat list of every match, remembering which colors the deck had.
+  const matches = cubes.flatMap(h => h.matches.map(m => ({...m, deck: h.colors})));
+  const isWin = m => m.result === "W";
+  const wins = matches.filter(isWin).length;
+
+  // 1. Color usage = how many cubes each color was in
+  const used = COLORS.map(c => ({...c, n: cubes.filter(h => h.colors.includes(c.id)).length}));
+  const maxN = Math.max(...used.map(c => c.n)), minN = Math.min(...used.map(c => c.n));
+  const usage = used.slice().sort((a, b) => b.n - a.n).map(c =>
+    `<div class="srow">${dots([c.id])}<div class="bar"><i style="width:${pct(c.n, maxN)}%;background:${c.hex}"></i></div><b>${c.n}</b></div>`).join("");
+  const favLeast = maxN === minN ? `<p class="small">All colors used equally so far.</p>` :
+    `<div class="two" style="margin-top:10px"><div><span class="lbl">Favourite</span>${dots(used.filter(c => c.n === maxN).map(c => c.id))}</div>
+     <div><span class="lbl">Least used</span>${dots(used.filter(c => c.n === minN).map(c => c.id))}</div></div>`;
+
+  // 2. Most common exact 2- and 3-color decks
+  const combos = size => {
+    const t = {};
+    cubes.filter(h => h.colors.length === size).forEach(h => { const k = comboKey(h.colors); t[k] = (t[k] || 0) + 1; });
+    const rows = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return rows.length ? rows.map(([k, n]) => `<div class="row"><span>${dots([...k])} ${GUILDS[k]}</span><b>×${n}</b></div>`).join("") : `<div class="small">None yet</div>`;
+  };
+
+  // 3. Winrate per opponent (same name, ignoring capitals)
+  const opp = {};
+  matches.filter(m => m.opp !== "Unknown").forEach(m => {
+    const k = m.opp.toLowerCase();
+    const o = opp[k] || (opp[k] = {name: m.opp, w: 0, l: 0});
+    if (isWin(m)) o.w++; else o.l++;
+  });
+  const oppRows = Object.values(opp).sort((a, b) => (b.w + b.l) - (a.w + a.l) || b.w - a.w).map(o =>
+    `<div class="row"><span>${esc(o.name)}</span><span><b>${pct(o.w, o.w + o.l)}%</b> <span class="small">${o.w}–${o.l}</span></span></div>`).join("") || `<div class="small">No named opponents yet</div>`;
+
+  // 4. Winrate WITH each color vs WITHOUT it
+  const wr = a => a.length ? 100 * a.filter(isWin).length / a.length : null;
+  const colorRows = COLORS.map(c => {
+    const wi = matches.filter(m => m.deck.includes(c.id)), wo = matches.filter(m => !m.deck.includes(c.id));
+    return {c, wi, wo, a: wr(wi), b: wr(wo)};
+  }).filter(x => x.wi.length).sort((x, y) => (y.a - (y.b ?? y.a)) - (x.a - (x.b ?? x.a)));
+  const colorHtml = colorRows.map(({c, wi, wo, a, b}) => {
+    const diff = b === null ? null : Math.round(a - b);
+    const small = wi.length < 10 || wo.length < 10 ? " · small sample" : "";
+    return `<div class="row"><span>${dots([c.id])} <b>${Math.round(a)}%</b> <span class="small">with it (${wi.length})</span><br>
+      <span class="small">${b === null ? "no matches without it" : `${Math.round(b)}% without it (${wo.length})`}${small}</span></span>
+      ${diff === null ? "" : `<b class="${diff >= 0 ? "w" : "l"}">${diff >= 0 ? "+" : ""}${diff}</b>`}</div>`;
+  }).join("");
+
+  return `<div class="card"><b>${cubes.length}</b> cubes · <b>${matches.length}</b> matches · <b>${pct(wins, matches.length)}%</b> won</div>
+    <div class="card"><span class="lbl">Color usage (cubes)</span>${usage}${favLeast}</div>
+    <div class="card"><span class="lbl">Most common 2-color decks</span>${combos(2)}<span class="lbl" style="margin-top:14px">Most common 3-color decks</span>${combos(3)}</div>
+    <div class="card"><span class="lbl">Winrate by opponent</span>${oppRows}</div>
+    <div class="card"><span class="lbl">Winrate by color</span>${colorHtml}
+      <p class="small">The number on the right is your winrate with the color minus your winrate without it, in points. Under about 10 matches it is mostly noise. Stats count finished cubes only.</p></div>`;
+}
+
+// ---------- SOLVER ----------
+function solve() {
+  const N = S.deck, slots = Math.max(0, S.lands - S.nonbasic), target = S.target / 100;
+  const info = COLORS.filter(c => S[c.id].on).map(c => {
+    const s = S[c.id];
+    const seen = Math.min(N, 6 + s.t);                       // 7 cards + draws, on the play
+    const need = minSources(N, seen, s.p, target);
+    const rocks = s.t >= 3 ? Math.floor(s.r / 2) : 0;        // rocks/dorks: half value, turn 3+
+    const have = s.l + rocks;
+    return {...c, need, have, deficit: Math.max(0, need - have), w: s.w, k: s.p, seen};
+  });
+  const totalDef = info.reduce((a, x) => a + x.deficit, 0);
+  const over = totalDef > slots;
+  let add;
+  if (over) add = distribute(slots, info.map(x => x.deficit));
+  else {
+    const noWeights = info.every(x => !x.w);
+    const extra = distribute(slots - totalDef, info.map(x => noWeights ? 1 : x.w));
+    add = info.map((x, i) => x.deficit + extra[i]);
+  }
+  // Real odds of casting each color's hardest card with the final source counts.
+  const odds = info.map((x, i) => pAtLeast(N, x.have + add[i], x.seen, x.k));
+  return {slots, info, add, over, totalDef, odds};
+}
+
+// ---------- UI BUILDING BLOCKS ----------
+const stepper = (key, val, step = 1) =>
+  `<div class="step"><button data-key="${key}" data-step="${-step}" aria-label="less">−</button><output>${val}</output><button data-key="${key}" data-step="${step}" aria-label="more">+</button></div>`;
+const seg = (key, opts, val) =>
+  `<div class="seg">${opts.map(o => `<button data-key="${key}" data-set="${o}" class="${o === val ? "on" : ""}">${o}</button>`).join("")}</div>`;
+const field = (label, html) => `<div><span class="lbl">${label}</span>${html}</div>`;
+
+function render() {
+  save();
+  const r = solve();
+  const key = S.view + S.cube.phase + S.openCube;      // changes when we move to a different screen
+  if (key !== lastKey) { lastKey = key; replay(["app", "barin"]); }
+
+  const picker = `<div class="card"><span class="lbl">Colors in your deck</span><div class="picks">${COLORS.map(c =>
+    `<button class="pick ${S[c.id].on ? "on" : ""}" style="--c:${c.hex}" data-toggle="${c.id}" aria-label="${c.name}" aria-pressed="${S[c.id].on}">${icon(c.id, 24)}</button>`).join("")}</div></div>`;
+
+  const titles = {mana: "Manabase", cube: "Cube", stats: "Statistics"};
+  const header = `<div class="topbar"><h1>${titles[S.view]}</h1><button class="burger" data-menu="1" aria-label="Menu">☰</button></div>` +
+    (S.menu ? `<div class="card menu">${[["mana", "Manabase solver"], ["cube", "Cube"], ["stats", "Statistics"]].map(([v, n]) =>
+      `<button data-view="${v}" class="${S.view === v ? "on" : ""}">${n}</button>`).join("")}</div>` : "");
+
+  const settings = `<div class="card settings">
+    ${field("Deck size", stepper("deck", S.deck))}
+    ${field("Total lands", stepper("lands", S.lands))}
+    ${field("Nonbasic lands locked", stepper("nonbasic", S.nonbasic))}
+    ${field("Target odds (%)", stepper("target", S.target, 5))}
+  </div>`;
+
+  const colors = COLORS.filter(c => S[c.id].on).map(c => {
+    const s = S[c.id], on = s.on;
+    return `<div class="card color ${prevOn[c.id] ? "" : "enter"}" style="--c:${c.hex}">
+      <div class="head"><span class="name"><span class="dot">${icon(c.id, 16)}</span>${c.name}</span>
+        ${seg(c.id + ".p", [1, 2, 3], s.p)}</div>
+      ${on ? `<div class="body">
+        ${field("Cast hardest card by turn", seg(c.id + ".t", [1, 2, 3, 4, 5, 6], s.t))}
+        <div class="three">
+          ${field("Land sources", stepper(c.id + ".l", s.l))}
+          ${field("Rocks/dorks", stepper(c.id + ".r", s.r))}
+          ${field("Total pips", stepper(c.id + ".w", s.w))}
+        </div></div>` : ""}
+    </div>`;
+  }).join("");
+
+  const breakdown = r.info.length ? `<div class="card"><span class="lbl">Breakdown</span>${r.info.map((x, i) =>
+    `<div class="row"><span>${x.name}<br><span class="small">needs ${x.need} sources · has ${x.have}</span></span>
+     <span><b>${x.have + r.add[i]}</b> <span class="small">final · ${Math.round(r.odds[i] * 100)}%</span></span></div>`).join("")}
+     <p class="small">Buttons at the top of each color card: pips on its hardest single card. Free mana like Moxen counts under land sources; rocks/dorks that cost mana count half, turn 3+.</p></div>` : "";
+
+  setHTML("top", header);
+  if (S.view === "cube") {            // cube screen draws its own page and its own bottom bar
+    const cs = renderCube();
+    setHTML("app", cs.html);
+    setHTML("barin", cs.bar);
+    $("bar").style.display = "";
+    return;
+  }
+  if (S.view !== "mana") {            // any other screen: show it and hide the results bar
+    $("bar").style.display = "none";
+    setHTML("app", renderStats());
+    return;
+  }
+  $("bar").style.display = "";
+  setHTML("app", settings + picker + colors + breakdown);
+  prevOn = Object.fromEntries(COLORS.map(c => [c.id, S[c.id].on]));
+
+  $("barin")._h = null;
+  $("barin").innerHTML = r.info.length === 0
+    ? `<span class="small">Turn on at least one color to begin.</span>`
+    : `<span class="small">Add ${r.slots} basics:</span>` +
+      (r.over ? `<div class="warn">Can’t hit ${S.target}% on every color (${r.totalDef} sources short). Best split shown; odds are in the breakdown.</div>` : "") +
+      `<div class="chips">${r.info.map((x, i) => r.add[i] > 0
+        ? `<span class="chip" style="--c:${x.hex}">${icon(x.id, 18)}<b>${r.add[i]}</b> ${x.basic}</span>` : "").join("")}</div>`;
+}
+
+// ---------- EVENTS ----------
+// One listener for the whole page: any button with data-key changes the state, then we redraw.
+const $ = id => document.getElementById(id);
+document.addEventListener("click", e => {
+  // Color toggles, menu button and menu items are handled first.
+  const t = e.target.closest("[data-toggle],[data-view],[data-menu],[data-cc],[data-oc],[data-act],[data-open],[data-ed],[data-ec]");
+  if (t) {
+    if (t.dataset.toggle) S[t.dataset.toggle].on = !S[t.dataset.toggle].on;
+    if (t.dataset.view) { S.view = t.dataset.view; S.menu = false; S.openCube = null; S.edit = null; }
+    if (t.dataset.menu) S.menu = !S.menu;
+    if (t.dataset.cc) toggleIn(S.cube.colors, t.dataset.cc);
+    if (t.dataset.oc) toggleIn(S.cube.oppColors, t.dataset.oc);
+    if (t.dataset.act) cubeAct(t.dataset.act);
+    if (t.dataset.open !== undefined) { S.openCube = t.dataset.open === "" ? null : +t.dataset.open; S.edit = null; }
+    if (t.dataset.ec && S.edit) toggleIn(S.edit.oppColors, t.dataset.ec);
+    if (t.dataset.ed) editAct(t.dataset.ed, t);
+    render();
+    return;
+  }
+  const b = e.target.closest("button[data-key]");
+  if (!b) return;
+  const [a, k] = b.dataset.key.split(".");
+  const obj = k ? S[a] : S, f = k || a;
+  obj[f] = b.dataset.set !== undefined ? +b.dataset.set : Math.max(f === "deck" ? 1 : 0, obj[f] + +b.dataset.step);
+  render();
+});
+render();
+</script>
+</body>
+</html>
