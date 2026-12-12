@@ -39,10 +39,11 @@ const COLORS = [
 ];
 // p = hardest card pips, t = cast by turn, l = land sources, r = rocks/dorks, w = total pips
 const S = {deck:40, lands:17, nonbasic:4, target:90,
-  W:{on:true,p:2,t:4,l:2,r:1,w:14}, U:{on:true,p:1,t:2,l:1,r:0,w:8},
+  W:{on:false,p:1,t:3,l:0,r:0,w:0}, U:{on:false,p:1,t:3,l:0,r:0,w:0},
   B:{on:false,p:1,t:3,l:0,r:0,w:0}, R:{on:false,p:1,t:3,l:0,r:0,w:0}, G:{on:false,p:1,t:3,l:0,r:0,w:0},
-  view:"mana", menu:false,
-  cube:{phase:"setup", name:"", colors:[], opp:"", oppDeck:"", oppColors:[], matches:[]},
+  view:"mana", menu:false, show:{Vintage:true, Modern:true},   // show = which cube types stats/history display
+ 
+  cube:{phase:"setup", type:"Vintage", name:"", colors:[], opp:"", oppDeck:"", oppColors:[], matches:[]},
   history:[],
   openCube:null,
   edit:null,
@@ -59,7 +60,15 @@ function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d) { S.cube = d.cube; S.history = d.history; } } catch (e) {}
   try { S.achievements = JSON.parse(localStorage.getItem(KEY + "-ach") || "[]"); } catch (e) {}
 }
-load();
+// Saves made before Modern existed have no type: those were all Vintage.
+const TYPES = ["Vintage", "Modern"];
+function fixTypes() {
+  S.history.forEach(h => { h.type = h.type || "Vintage"; });
+  // Fill in any field a loaded/imported cube is missing, so the screens never meet "undefined".
+  S.cube = {name: "", colors: [], opp: "", oppDeck: "", oppColors: [], matches: [], ...S.cube};
+  S.cube.type = S.cube.type || "Vintage";
+}
+load(); fixTypes();
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
 const dots = ids => `<span class="dots">${ids.map(id => `<span class="dot sm" style="--c:${COLORS.find(c => c.id === id).hex}">${icon(id, 20)}</span>`).join("")}</span>`;
@@ -81,8 +90,8 @@ function cubeAct(act) {
     c.opp = m.opp === "Unknown" ? "" : m.opp; c.oppDeck = m.oppDeck; c.oppColors = m.oppColors; c.phase = "match";
   }
   if (act === "finish") {                    // move this cube into history and start fresh
-    S.history.push({name: c.name, colors: c.colors, matches: c.matches, date: new Date().toISOString()});
-    S.cube = {phase:"setup", name:"", colors:[], opp:"", oppDeck:"", oppColors:[], matches:[]};
+    S.history.push({name: c.name, type: c.type, colors: c.colors, matches: c.matches, date: new Date().toISOString()});
+    S.cube = {phase:"setup", type: c.type, name:"", colors:[], opp:"", oppDeck:"", oppColors:[], matches:[]};
   }
 }
 
@@ -100,18 +109,20 @@ function renderCube() {
 
   if (c.phase === "setup" && S.openCube !== null && S.history[S.openCube]) return cubeDetail(S.history[S.openCube], S.openCube);
   if (c.phase === "setup") {
-    const past = S.history.length ? `<div class="card"><span class="lbl">Past cubes</span>${S.history.map((h, i) => [h, i]).reverse().map(([h, i]) => {
+    const pairs = S.history.map((h, i) => [h, i]).filter(([h]) => S.show[h.type]);   // keep the real index for opening
+    const past = !S.history.length ? "" : typeFilter() + (!pairs.length ? `<div class="card small">No cubes of this type yet.</div>` : `<div class="card"><span class="lbl">Past cubes</span>${pairs.reverse().map(([h, i]) => {
       const w = h.matches.filter(m => m.result === "W").length;
-      return `<button class="row open" data-open="${i}"><span>${esc(h.name || "Untitled")}<br>${dots(h.colors)}</span><b>${w}–${h.matches.length - w} ›</b></button>`;
-    }).join("")}</div>` : "";
+      return `<button class="row open" data-open="${i}"><span>${esc(h.name || "Untitled")}<br>${dots(h.colors)} <span class="badge">${h.type}</span></span><b>${w}–${h.matches.length - w} ›</b></button>`;
+    }).join("")}</div>`);
     return {
-      html: `<div class="card"><span class="lbl">Your colors</span><div class="picks">${pickBtns("data-cc", c.colors)}</div></div>
+      html: `<div class="card"><span class="lbl">Which cube?</span><div class="seg">${TYPES.map(t => `<button class="${c.type === t ? "on" : ""}" data-ctype="${t}">${t}</button>`).join("")}</div></div>
+        <div class="card"><span class="lbl">Your colors</span><div class="picks">${pickBtns("data-cc", c.colors)}</div></div>
         <div class="card"><span class="lbl">Deck name (optional)</span><input type="text" data-field="name" value="${esc(c.name)}" placeholder="e.g. Grixis Control"></div>` + past,
       bar: `<button class="primary" data-act="start" ${c.colors.length ? "" : "disabled"}>Start cube</button>`
     };
   }
 
-  const head = `<div class="card"><b>${esc(c.name || "Untitled cube")}</b> ${dots(c.colors)}
+  const head = `<div class="card"><b>${esc(c.name || "Untitled cube")}</b> ${dots(c.colors)} <span class="badge">${c.type}</span>
     <div class="small">Match ${c.matches.length + (c.phase === "match" ? 1 : 0)} · record ${wins}–${losses}</div></div>`;
   const list = c.matches.length ? `<div class="card"><span class="lbl">This cube</span>${c.matches.map(m =>
     `<div class="row"><span>${esc(m.opp)}<br><span class="small">${esc(m.oppDeck || "—")}</span> ${dots(m.oppColors)}</span><b>${m.result === "W" ? "Win" : "Loss"}</b></div>`).join("")}</div>` : "";
@@ -275,7 +286,7 @@ function bkAct(a) {
   else if (a === "cancel") S.backup = null;
   else if (a === "apply" && S.backup && S.backup.data) {              // import REPLACES what is on this device
     const d = S.backup.data;
-    S.cube = d.cube; S.history = d.history; S.achievements = Array.isArray(d.achievements) ? d.achievements : [];
+    S.cube = d.cube; S.history = d.history; S.achievements = Array.isArray(d.achievements) ? d.achievements : []; fixTypes();
     S.openCube = null; S.edit = null; S.ach = null;
     saveAch();
     S.backup = {done: true};
@@ -324,7 +335,7 @@ function oppNames() {
 function cubeDetail(h, ci) {
   const w = h.matches.filter(m => m.result === "W").length;
   return {
-    html: `<div class="card"><b>${esc(h.name || "Untitled")}</b> ${dots(h.colors)}
+    html: `<div class="card"><b>${esc(h.name || "Untitled")}</b> ${dots(h.colors)} <span class="badge">${h.type}</span>
       <div class="small">${new Date(h.date).toLocaleDateString()} · ${w}–${h.matches.length - w} · ${h.matches.length} matches</div></div>
       <div class="card"><span class="lbl">Matchups</span>${h.matches.map(m =>
         matchRow(m, ci, h.matches.indexOf(m))).join("")}</div>`,
@@ -332,9 +343,21 @@ function cubeDetail(h, ci) {
   };
 }
 
+// The Vintage / Modern switches (both on = merged). Used on the Stats screen and the cube history.
+function typeFilter() {
+  return `<div class="card"><span class="lbl">Show cubes</span><div class="seg">${TYPES.map(t =>
+    `<button class="${S.show[t] ? "on" : ""}" data-ftype="${t}">${t}</button>`).join("")}</div></div>`;
+}
+function toggleType(t) {
+  const other = TYPES.find(x => x !== t);
+  if (S.show[t] && !S.show[other]) return;      // never switch both off
+  S.show[t] = !S.show[t];
+}
+
 function renderStats() {
-  const cubes = S.history;
-  if (!cubes.length) return `<div class="card"><b>No finished cubes yet</b><p class="small">Finish a cube on the Cube tab and your stats show up here.</p></div>`;
+  const cubes = S.history.filter(h => S.show[h.type]);
+  const filter = typeFilter();
+  if (!cubes.length) return filter + `<div class="card"><b>No finished cubes${S.history.length ? " of this type" : ""} yet</b><p class="small">Finish a cube on the Cube tab and your stats show up here.</p></div>`;
   // One flat list of every match, remembering which colors the deck had.
   const matches = cubes.flatMap(h => h.matches.map(m => ({...m, deck: h.colors})));
   const isWin = m => m.result === "W";
@@ -381,7 +404,7 @@ function renderStats() {
       ${diff === null ? "" : `<b class="${diff >= 0 ? "w" : "l"}">${diff >= 0 ? "+" : ""}${diff}</b>`}</div>`;
   }).join("");
 
-  return `<div class="card"><b>${cubes.length}</b> cubes · <b>${matches.length}</b> matches · <b>${pct(wins, matches.length)}%</b> won</div>
+  return filter + `<div class="card"><b>${cubes.length}</b> cubes · <b>${matches.length}</b> matches · <b>${pct(wins, matches.length)}%</b> won</div>
     <div class="card"><span class="lbl">Color usage (cubes)</span>${usage}${favLeast}</div>
     <div class="card"><span class="lbl">Most common 2-color decks</span>${combos(2)}<span class="lbl" style="margin-top:14px">Most common 3-color decks</span>${combos(3)}</div>
     <div class="card"><span class="lbl">Winrate by opponent</span>${oppRows}</div>
@@ -499,7 +522,7 @@ function render() {
 const $ = id => document.getElementById(id);
 document.addEventListener("click", e => {
   // Color toggles, menu button and menu items are handled first.
-  const t = e.target.closest("[data-toggle],[data-view],[data-menu],[data-cc],[data-oc],[data-act],[data-open],[data-ed],[data-ec],[data-ach-act],[data-bk]");
+  const t = e.target.closest("[data-toggle],[data-view],[data-menu],[data-cc],[data-oc],[data-act],[data-open],[data-ed],[data-ec],[data-ach-act],[data-bk],[data-ctype],[data-ftype]");
   if (t) {
     if (t.dataset.toggle) S[t.dataset.toggle].on = !S[t.dataset.toggle].on;
     if (t.dataset.view) { S.view = t.dataset.view; S.menu = false; S.openCube = null; S.edit = null; S.ach = null; S.backup = null; }
@@ -512,6 +535,8 @@ document.addEventListener("click", e => {
     if (t.dataset.ed) editAct(t.dataset.ed, t);
     if (t.dataset.achAct) achAct(t.dataset.achAct, t);
     if (t.dataset.bk) bkAct(t.dataset.bk);
+    if (t.dataset.ctype) S.cube.type = t.dataset.ctype;
+    if (t.dataset.ftype) toggleType(t.dataset.ftype);
     render();
     return;
   }

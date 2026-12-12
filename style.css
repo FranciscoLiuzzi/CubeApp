@@ -89,3 +89,4 @@ button:active{transform:scale(.96)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .chip{background:var(--c);color:#fff;border-radius:999px;padding:8px 14px;font-size:1.05rem}
 .chip b{font-size:1.25rem}
+.badge{display:inline-block;font-size:.7rem;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);vertical-align:middle}
