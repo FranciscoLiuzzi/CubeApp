@@ -114,3 +114,21 @@ body.life{padding-bottom:16px}
 .lstep button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font-size:1.2rem}
 .mid{display:flex;gap:8px;justify-content:center;align-items:center;height:44px}
 .mid button{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:inherit;font:inherit}
+
+/* ---- life counter: fullscreen ---- */
+body.life{padding:0}
+body.life .fanfoot{display:none}
+body.life #app.enter{animation:none}
+.lifewrap{position:fixed;inset:0;z-index:5;height:auto;min-height:0;background:var(--bg);padding:calc(6px + env(safe-area-inset-top,0px)) 6px calc(6px + env(safe-area-inset-bottom,0px));gap:6px}
+.mid{justify-content:flex-end;gap:10px;height:48px;padding:0 4px}
+.mid button{height:42px;min-width:42px}
+.mid .matchbtn{margin-right:auto}
+.mid .burger{width:42px;height:42px;font-size:1.2rem;padding:0;border-radius:999px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:64px;border:1px solid var(--line);border-radius:14px;background:transparent;color:inherit;font:inherit}
+.tile.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.tile.on.bad{background:#7a2a22;color:#fff;border-color:#7a2a22}
+.hint{margin:0;font-size:.75rem;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:4px}
+.backdrop{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.45)}
+.floatmenu{position:fixed;inset:0;margin:auto;height:fit-content;width:min(320px,88vw);z-index:20}

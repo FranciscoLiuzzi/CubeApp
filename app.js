@@ -329,15 +329,24 @@ function freshLife(oppName, start = 20) {
 }
 function saveLifeImg() { try { localStorage.setItem(KEY + "-life-img", JSON.stringify(S.lifeImg)); } catch (e) { saveFailed = true; } }
 
+const SIGILS = {   // small icons drawn as SVG paths (24x24 grid); they use currentColor
+  monarch: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z"/>',
+  init: '<path fill-rule="evenodd" d="M5 20V9h2V6h2v2h2V6h2v2h2V6h2v3h2v11H5zM10 20v-3.5a2 2 0 014 0V20z"/>',
+  poison: '<path fill-rule="evenodd" d="M12 5C8.7 5 6.2 7.3 6.2 10.4c0 1.9 1 3.3 2.3 4.1V18h7v-3.5c1.3-.8 2.3-2.2 2.3-4.1C17.8 7.3 15.3 5 12 5zM9.6 9.4a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM14.4 9.4a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/>'
+};
+const sigil = (name, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${SIGILS[name]}</svg>`;
+
 function lifePanel(who) {
   const p = S.life.p[who], img = S.lifeImg[who];
   return `<div class="lpanel">
-    <button class="lrow ${p.monarch ? "on" : ""}" data-life="monarch" data-who="${who}">Monarch</button>
-    <button class="lrow ${p.init ? "on" : ""}" data-life="init" data-who="${who}">Initiative</button>
-    <div class="lrow"><span>Poison</span><span class="lstep"><button data-life="poison-" data-who="${who}">\u2212</button><b>${p.poison}</b><button data-life="poison+" data-who="${who}">+</button></span></div>
+    <div class="tiles">
+      <button class="tile ${p.monarch ? "on" : ""}" data-life="monarch" data-who="${who}" aria-label="Monarch">${sigil("monarch", 30)}</button>
+      <button class="tile ${p.init ? "on" : ""}" data-life="init" data-who="${who}" aria-label="Initiative">${sigil("init", 30)}</button>
+      <button class="tile ${p.poison ? "on bad" : ""}" data-pz="${who}" aria-label="Poison counters">${sigil("poison", 26)}<b>${p.poison}</b></button>
+    </div>
+    <p class="hint">Poison: tap to add 1, hold to remove 1</p>
     <label class="lrow">${img ? "Change image" : "Background image"}<input type="file" accept="image/*" data-life-img="${who}" hidden></label>
     ${img ? `<button class="lrow" data-life="noimg" data-who="${who}">Remove image</button>` : ""}
-    <button class="lrow" data-life="panel" data-who="${who}">Close</button>
   </div>`;
 }
 
@@ -350,28 +359,31 @@ function renderLife() {
       <div class="zones"><div class="zone" data-lz="${who}:-"><span>\u2212</span></div><div class="zone" data-lz="${who}:+"><span>+</span></div></div>
       <div class="lnum" data-lnum="${who}">${p.life}</div>
       <div class="lname">${esc(name)}</div>
-      <div class="badges">${p.monarch ? `<span class="pill">Monarch</span>` : ""}${p.init ? `<span class="pill">Initiative</span>` : ""}${p.poison ? `<span class="pill bad">Poison ${p.poison}</span>` : ""}</div>
+      <div class="badges">${p.monarch ? `<span class="pill">${sigil("monarch", 18)}</span>` : ""}${p.init ? `<span class="pill">${sigil("init", 18)}</span>` : ""}${p.poison ? `<span class="pill bad">${sigil("poison", 18)} ${p.poison}</span>` : ""}</div>
       <button class="flap" data-life="panel" data-who="${who}" aria-label="Status and background">${S.lifePanel === who ? "\u203a" : "\u2039"}</button>
       ${S.lifePanel === who ? lifePanel(who) : ""}
     </div>`;
   };
   return `<div class="lifewrap">${half("opp")}
-    <div class="mid"><button data-life="reset">\u21ba Reset</button><button data-life="cycle">Start: ${L.start}</button>${S.cube.phase !== "setup" ? `<button data-life="match">Match \u203a</button>` : ""}</div>
+    <div class="mid">${S.cube.phase !== "setup" ? `<button class="matchbtn" data-life="match">Match \u203a</button>` : ""}<button data-life="reset" aria-label="Reset life totals">\u21ba</button><button class="burger" data-menu="1" aria-label="Menu">\u2630</button></div>
     ${half("me")}</div>`;
 }
 
 function lifeAct(a, who) {
   const L = S.life, p = who && L.p[who];
   if (a === "start") { S.life = freshLife(S.cube.opp.trim()); S.view = "life"; S.menu = false; S.lifePanel = null; }   // from the cube screen
-  else if (a === "reset") { S.life = freshLife(L.oppName, L.start); S.lifePanel = null; }
-  else if (a === "cycle") { S.life = freshLife(L.oppName, L.start === 20 ? 30 : L.start === 30 ? 40 : 20); }
+  else if (a === "reset") { S.life = freshLife(L.oppName); S.lifePanel = null; }
   else if (a === "panel") S.lifePanel = S.lifePanel === who ? null : who;
   else if (a === "monarch") { const on = !p.monarch; L.p.me.monarch = L.p.opp.monarch = false; p.monarch = on; }   // only one monarch
   else if (a === "init") { const on = !p.init; L.p.me.init = L.p.opp.init = false; p.init = on; }                   // only one initiative
-  else if (a === "poison+") p.poison = Math.min(99, p.poison + 1);
-  else if (a === "poison-") p.poison = Math.max(0, p.poison - 1);
   else if (a === "noimg") { S.lifeImg[who] = ""; saveLifeImg(); }
   else if (a === "match") S.view = "cube";
+}
+// Poison counters stay between 0 and 10.
+function poisonChange(who, d) {
+  const p = S.life.p[who];
+  p.poison = Math.max(0, Math.min(10, p.poison + d));
+  render();
 }
 
 // Life changes update only the numbers on screen (no full redraw), so holding a finger down stays smooth.
@@ -381,29 +393,37 @@ function lifeChange(who, d) {
   document.querySelectorAll("[data-lnum]").forEach(el => { el.textContent = S.life.p[el.dataset.lnum].life; });
   save();
 }
-// Tap = 1. Hold = 5, repeating every half second while the finger stays down.
+// Life: tap = 1, hold = 5 (repeating every half second while the finger stays down).
+// Poison: tap = +1, hold = -1.
 let hold = null;
 document.addEventListener("pointerdown", e => {
-  const z = e.target.closest("[data-lz]");
+  const z = e.target.closest("[data-lz],[data-pz]");
   if (!z) return;
-  const [who, sign] = z.dataset.lz.split(":"), delta = sign === "+" ? 1 : -1;
-  hold = {who, delta, fired: false};
-  hold.timer = setTimeout(() => {
-    hold.fired = true;
+  let tap, long, repeat = false;
+  if (z.dataset.pz) {
+    const who = z.dataset.pz;
+    tap = () => poisonChange(who, 1); long = () => poisonChange(who, -1);
+  } else {
+    const [who, sign] = z.dataset.lz.split(":"), d = sign === "+" ? 1 : -1;
+    tap = () => lifeChange(who, d); long = () => lifeChange(who, d * 5); repeat = true;
+  }
+  const h = hold = {tap, fired: false};
+  h.timer = setTimeout(() => {
+    h.fired = true;
     if (navigator.vibrate) navigator.vibrate(15);
-    lifeChange(who, delta * 5);
-    hold.repeat = setInterval(() => lifeChange(who, delta * 5), 500);
+    long();
+    if (repeat) h.repeat = setInterval(long, 500);
   }, 450);
 });
 function endHold(e) {
   if (!hold) return;
   clearTimeout(hold.timer); clearInterval(hold.repeat);
-  if (!hold.fired && e.type === "pointerup") lifeChange(hold.who, hold.delta);
+  if (!hold.fired && e.type === "pointerup") hold.tap();
   hold = null;
 }
 document.addEventListener("pointerup", endHold);
 document.addEventListener("pointercancel", endHold);
-document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("[data-lz]")) e.preventDefault(); });
+document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("[data-lz],[data-pz]")) e.preventDefault(); });
 
 function pickLifeImage(file, who) {
   if (!file) return;
@@ -563,9 +583,9 @@ function render() {
     `<button class="pick ${S[c.id].on ? "on" : ""}" style="--c:${c.hex}" data-toggle="${c.id}" aria-label="${c.name}" aria-pressed="${S[c.id].on}">${icon(c.id, 34)}</button>`).join("")}</div></div>`;
 
   const titles = {mana: "Manabase", cube: "Cube", stats: "Statistics", ach: "Achievements", backup: "Backup", life: "Life counter"};
-  const header = `<div class="topbar"><h1>${titles[S.view]}</h1><button class="burger" data-menu="1" aria-label="Menu">☰</button></div>` +
-    (S.menu ? `<div class="card menu">${[["mana", "Manabase solver"], ["cube", "Cube"], ["life", "Life counter"], ["stats", "Statistics"], ["ach", "Achievements"], ["backup", "Backup"]].map(([v, n]) =>
+  const menuBox = (S.menu ? `<div class="card menu">${[["mana", "Manabase solver"], ["cube", "Cube"], ["life", "Life counter"], ["stats", "Statistics"], ["ach", "Achievements"], ["backup", "Backup"]].map(([v, n]) =>
       `<button data-view="${v}" class="${S.view === v ? "on" : ""}">${n}</button>`).join("")}</div>` : "");
+  const header = `<div class="topbar"><h1>${titles[S.view]}</h1><button class="burger" data-menu="1" aria-label="Menu">☰</button></div>` + menuBox;
 
   const settings = `<div class="card settings">
     ${field("Deck size", stepper("deck", S.deck))}
@@ -594,7 +614,9 @@ function render() {
      <span><b>${x.have + r.add[i]}</b> <span class="small">final · ${Math.round(r.odds[i] * 100)}%</span></span></div>`).join("")}
      <p class="small">Buttons at the top of each color card: pips on its hardest single card. Free mana like Moxen counts under land sources; rocks/dorks that cost mana count half, turn 3+.</p></div>` : "";
 
-  setHTML("top", header + (saveFailed ? `<div class="card"><b class="l">Couldn’t save</b><p class="small">This app’s storage on your phone is full. Export a backup and remove some images.</p></div>` : ""));
+  setHTML("top", S.view === "life"
+    ? (S.menu ? `<div class="backdrop" data-menu="1"></div>` + menuBox.replace('class="card menu"', 'class="card menu floatmenu"') : "")   // life view: no title bar, the menu floats
+    : header + (saveFailed ? `<div class="card"><b class="l">Couldn’t save</b><p class="small">This app’s storage on your phone is full. Export a backup and remove some images.</p></div>` : ""));
   if (S.view === "cube") {            // cube screen draws its own page and its own bottom bar
     const cs = renderCube();
     setHTML("app", cs.html);
