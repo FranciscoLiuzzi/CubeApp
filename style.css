@@ -132,3 +132,25 @@ body.life #app.enter{animation:none}
 .pill{display:inline-flex;align-items:center;gap:4px}
 .backdrop{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.45)}
 .floatmenu{position:fixed;inset:0;margin:auto;height:fit-content;width:min(320px,88vw);z-index:20}
+
+/* ---- life counter: edge-to-edge, square corners ---- */
+body.life{overflow:hidden;height:100dvh}
+body.life #app.enter{animation:fadein .3s ease both}
+.lifewrap{gap:0;padding:0}
+.half{border-radius:0;border:0}
+.half.me{border-top:1px solid var(--line)}
+.mid{position:absolute;left:0;right:0;top:50%;height:0;padding:0 12px;display:flex;align-items:center;justify-content:flex-end;gap:10px;pointer-events:none;z-index:6}
+.mid button{pointer-events:auto;height:44px;min-width:44px;border:1px solid var(--line);border-radius:999px;background:var(--card);box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.mid .matchbtn{margin-right:auto;padding:0 16px}
+.half.opp .badges{bottom:calc(12px + env(safe-area-inset-top,0px))}
+.half.me .badges{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.half.opp .lpanel{padding-bottom:calc(10px + env(safe-area-inset-top,0px))}
+.half.me .lpanel{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.lnum{font-size:min(34vw,8rem)}
+/* mild animations */
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes slidein{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+.lnum.bump{animation:bump .18s ease-out}
+.lpanel.slide{animation:slidein .2s ease both}
+.backdrop{animation:fadein .2s ease both}

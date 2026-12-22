@@ -336,9 +336,10 @@ const SIGILS = {   // small icons drawn as SVG paths (24x24 grid); they use curr
 };
 const sigil = (name, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${SIGILS[name]}</svg>`;
 
+let lastPanel = null;   // which panel was open at the last redraw (so only a newly opened panel animates)
 function lifePanel(who) {
   const p = S.life.p[who], img = S.lifeImg[who];
-  return `<div class="lpanel">
+  return `<div class="lpanel ${lastPanel === who ? "" : "slide"}">
     <div class="tiles">
       <button class="tile ${p.monarch ? "on" : ""}" data-life="monarch" data-who="${who}" aria-label="Monarch">${sigil("monarch", 30)}</button>
       <button class="tile ${p.init ? "on" : ""}" data-life="init" data-who="${who}" aria-label="Initiative">${sigil("init", 30)}</button>
@@ -347,6 +348,7 @@ function lifePanel(who) {
     <p class="hint">Poison: tap to add 1, hold to remove 1</p>
     <label class="lrow">${img ? "Change image" : "Background image"}<input type="file" accept="image/*" data-life-img="${who}" hidden></label>
     ${img ? `<button class="lrow" data-life="noimg" data-who="${who}">Remove image</button>` : ""}
+    <button class="lrow" data-life="reset" data-who="${who}">Reset game</button>
   </div>`;
 }
 
@@ -364,9 +366,11 @@ function renderLife() {
       ${S.lifePanel === who ? lifePanel(who) : ""}
     </div>`;
   };
-  return `<div class="lifewrap">${half("opp")}
-    <div class="mid">${S.cube.phase !== "setup" ? `<button class="matchbtn" data-life="match">Match \u203a</button>` : ""}<button data-life="reset" aria-label="Reset life totals">\u21ba</button><button class="burger" data-menu="1" aria-label="Menu">\u2630</button></div>
+  const out = `<div class="lifewrap">${half("opp")}
+    <div class="mid">${S.cube.phase !== "setup" ? `<button class="matchbtn" data-life="match">Match \u203a</button>` : ""}<button class="burger" data-menu="1" aria-label="Menu">\u2630</button></div>
     ${half("me")}</div>`;
+  lastPanel = S.lifePanel;
+  return out;
 }
 
 function lifeAct(a, who) {
@@ -378,6 +382,14 @@ function lifeAct(a, who) {
   else if (a === "init") { const on = !p.init; L.p.me.init = L.p.opp.init = false; p.init = on; }                   // only one initiative
   else if (a === "noimg") { S.lifeImg[who] = ""; saveLifeImg(); }
   else if (a === "match") S.view = "cube";
+}
+// Ask the browser to hide its own bars while the life counter is open (needs a tap to be allowed).
+function setFullscreen(on) {
+  try {
+    const d = document, el = d.documentElement;
+    if (on && !d.fullscreenElement) el.requestFullscreen({navigationUI: "hide"}).catch(() => {});
+    if (!on && d.fullscreenElement) d.exitFullscreen().catch(() => {});
+  } catch (e) {}
 }
 // Poison counters stay between 0 and 10.
 function poisonChange(who, d) {
@@ -391,6 +403,9 @@ function lifeChange(who, d) {
   if (S.view !== "life") return;
   S.life.p[who].life += d;
   document.querySelectorAll("[data-lnum]").forEach(el => { el.textContent = S.life.p[el.dataset.lnum].life; });
+  const el = document.querySelector(`[data-lnum="${who}"]`);          // little "bump" animation on the number
+  if (el) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+  $("app")._h = null;   // the screen was edited by hand, so forget the cached HTML: the next redraw must really happen
   save();
 }
 // Life: tap = 1, hold = 5 (repeating every half second while the finger stays down).
@@ -667,6 +682,9 @@ document.addEventListener("click", e => {
     if (t.dataset.bk) bkAct(t.dataset.bk);
     if (t.dataset.ctype) S.cube.type = t.dataset.ctype;
     if (t.dataset.ftype) toggleType(t.dataset.ftype);
+    if (t.dataset.view) setFullscreen(t.dataset.view === "life");
+    if (t.dataset.life === "start") setFullscreen(true);
+    if (t.dataset.life === "match") setFullscreen(false);
     if (t.dataset.life) lifeAct(t.dataset.life, t.dataset.who);
     render();
     return;
