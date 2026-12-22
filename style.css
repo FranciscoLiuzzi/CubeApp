@@ -90,3 +90,27 @@ button:active{transform:scale(.96)}
 .chip{background:var(--c);color:#fff;border-radius:999px;padding:8px 14px;font-size:1.05rem}
 .chip b{font-size:1.25rem}
 .badge{display:inline-block;font-size:.7rem;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);vertical-align:middle}
+
+/* ---- life counter ---- */
+body.life{padding-bottom:16px}
+.lifewrap{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 130px);min-height:440px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.half{position:relative;flex:1;border-radius:20px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.half.opp{transform:rotate(180deg)}
+.half::before{content:"";position:absolute;inset:0;background:var(--img) center/cover no-repeat;opacity:.3}
+.zones{position:absolute;inset:0;display:flex}
+.zone{flex:1;display:flex;align-items:center}
+.zone:last-child{justify-content:flex-end}
+.zone span{font-size:2.2rem;opacity:.25;padding:0 22px}
+.lnum{position:absolute;inset:0;display:grid;place-items:center;font-size:min(30vw,6.5rem);font-weight:700;pointer-events:none}
+.lname{position:absolute;top:10px;left:14px;font-size:.85rem;color:var(--muted);pointer-events:none}
+.badges{position:absolute;bottom:10px;left:0;right:0;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;pointer-events:none}
+.pill{background:var(--accent);color:var(--accent-text);border-radius:999px;padding:4px 12px;font-size:.8rem;font-weight:600}
+.pill.bad{background:#7a2a22;color:#fff}
+.flap{position:absolute;right:0;top:50%;transform:translateY(-50%);width:26px;height:64px;border:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px;background:var(--card);color:inherit;font-size:1.2rem;z-index:4;padding:0}
+.lpanel{position:absolute;top:0;right:0;bottom:0;width:64%;background:color-mix(in srgb,var(--card) 94%,transparent);border-left:1px solid var(--line);padding:10px 34px 10px 10px;display:flex;flex-direction:column;gap:8px;z-index:3;overflow:auto}
+.lrow{display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.lrow.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.lstep{display:flex;align-items:center;gap:10px}
+.lstep button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font-size:1.2rem}
+.mid{display:flex;gap:8px;justify-content:center;align-items:center;height:44px}
+.mid button{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:inherit;font:inherit}

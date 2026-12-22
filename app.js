@@ -47,18 +47,20 @@ const S = {deck:40, lands:17, nonbasic:4, target:90,
   history:[],
   openCube:null,
   edit:null,
-  achievements:[], ach:null, backup:null};   // view = which screen is showing, menu = is the menu open
+  achievements:[], ach:null, backup:null,
+  life:freshLife("", 20), lifeImg:{opp:"", me:""}, lifePanel:null};   // view = which screen is showing, menu = is the menu open
 
 // ---------- CUBE MODE ----------
 // phase: "setup" (choose colors) -> "match" (enter opponent, press Win/Loss) -> "after" (Next match / Finish cube)
 const KEY = "cube-app-v1";
 let saveFailed = false;
-function save() { try { localStorage.setItem(KEY, JSON.stringify({cube: S.cube, history: S.history})); } catch (e) { saveFailed = true; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({cube: S.cube, history: S.history, life: S.life})); } catch (e) { saveFailed = true; } }
 // Achievements (they can hold images) are saved separately, and only when they change.
 function saveAch() { try { localStorage.setItem(KEY + "-ach", JSON.stringify(S.achievements)); saveFailed = false; } catch (e) { saveFailed = true; } }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d) { S.cube = d.cube; S.history = d.history; } } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d) { S.cube = d.cube; S.history = d.history; if (d.life) S.life = d.life; } } catch (e) {}
   try { S.achievements = JSON.parse(localStorage.getItem(KEY + "-ach") || "[]"); } catch (e) {}
+  try { S.lifeImg = {...S.lifeImg, ...JSON.parse(localStorage.getItem(KEY + "-life-img") || "{}")}; } catch (e) {}
 }
 // Saves made before Modern existed have no type: those were all Vintage.
 const TYPES = ["Vintage", "Modern"];
@@ -101,6 +103,7 @@ document.addEventListener("input", e => {
   if (e.target.dataset.edit && S.edit) S.edit[e.target.dataset.edit] = e.target.value;
   if (e.target.dataset.ach && S.ach) S.ach.draft[e.target.dataset.ach] = e.target.value;
   if (f) { S.cube[f] = e.target.value; save(); }
+  if (f === "opp") { const b = $("lifebtn"); if (b) b.disabled = !e.target.value.trim(); }   // unlock the counter as soon as there is a name
 });
 
 function renderCube() {
@@ -131,7 +134,8 @@ function renderCube() {
     return {
       html: head + `<div class="card"><span class="lbl">Opponent</span><input type="text" data-field="opp" list="opps" value="${esc(c.opp)}" placeholder="Name"><datalist id="opps">${oppNames().map(n => `<option value="${esc(n)}">`).join("")}</datalist>
         <span class="lbl" style="margin-top:12px">Their deck (optional)</span><input type="text" data-field="oppDeck" value="${esc(c.oppDeck)}" placeholder="e.g. Mono red aggro">
-        <span class="lbl" style="margin-top:12px">Their colors</span><div class="picks">${pickBtns("data-oc", c.oppColors)}</div></div>` + list,
+        <span class="lbl" style="margin-top:12px">Their colors</span><div class="picks">${pickBtns("data-oc", c.oppColors)}</div>
+        <button class="primary" id="lifebtn" data-life="start" style="margin-top:14px" ${c.opp.trim() ? "" : "disabled"}>Open life counter</button></div>` + list,
       bar: `<div class="two"><button class="big-btn win" data-act="win">Win</button><button class="big-btn loss" data-act="loss">Loss</button></div>`
     };
   }
@@ -313,8 +317,111 @@ function renderBackup() {
 // File pickers report back through "change" (not "click").
 document.addEventListener("change", e => {
   if (e.target.matches("[data-ach-img]")) pickImage(e.target.files[0]);
+  if (e.target.dataset.lifeImg) { pickLifeImage(e.target.files[0], e.target.dataset.lifeImg); e.target.value = ""; }
   if (e.target.id === "importfile") { readImport(e.target.files[0]); e.target.value = ""; }
 });
+
+// ---------- LIFE COUNTER ----------
+// S.life holds both players: "opp" (top half, upside down) and "me" (bottom half).
+function freshLife(oppName, start = 20) {
+  const p = () => ({life: start, poison: 0, monarch: false, init: false});
+  return {start, oppName, p: {opp: p(), me: p()}};
+}
+function saveLifeImg() { try { localStorage.setItem(KEY + "-life-img", JSON.stringify(S.lifeImg)); } catch (e) { saveFailed = true; } }
+
+function lifePanel(who) {
+  const p = S.life.p[who], img = S.lifeImg[who];
+  return `<div class="lpanel">
+    <button class="lrow ${p.monarch ? "on" : ""}" data-life="monarch" data-who="${who}">Monarch</button>
+    <button class="lrow ${p.init ? "on" : ""}" data-life="init" data-who="${who}">Initiative</button>
+    <div class="lrow"><span>Poison</span><span class="lstep"><button data-life="poison-" data-who="${who}">\u2212</button><b>${p.poison}</b><button data-life="poison+" data-who="${who}">+</button></span></div>
+    <label class="lrow">${img ? "Change image" : "Background image"}<input type="file" accept="image/*" data-life-img="${who}" hidden></label>
+    ${img ? `<button class="lrow" data-life="noimg" data-who="${who}">Remove image</button>` : ""}
+    <button class="lrow" data-life="panel" data-who="${who}">Close</button>
+  </div>`;
+}
+
+function renderLife() {
+  const L = S.life;
+  const half = who => {
+    const p = L.p[who], img = S.lifeImg[who];
+    const name = who === "me" ? "You" : (L.oppName || "Opponent");
+    return `<div class="half ${who}" style="${img ? `--img:url('${img}')` : ""}">
+      <div class="zones"><div class="zone" data-lz="${who}:-"><span>\u2212</span></div><div class="zone" data-lz="${who}:+"><span>+</span></div></div>
+      <div class="lnum" data-lnum="${who}">${p.life}</div>
+      <div class="lname">${esc(name)}</div>
+      <div class="badges">${p.monarch ? `<span class="pill">Monarch</span>` : ""}${p.init ? `<span class="pill">Initiative</span>` : ""}${p.poison ? `<span class="pill bad">Poison ${p.poison}</span>` : ""}</div>
+      <button class="flap" data-life="panel" data-who="${who}" aria-label="Status and background">${S.lifePanel === who ? "\u203a" : "\u2039"}</button>
+      ${S.lifePanel === who ? lifePanel(who) : ""}
+    </div>`;
+  };
+  return `<div class="lifewrap">${half("opp")}
+    <div class="mid"><button data-life="reset">\u21ba Reset</button><button data-life="cycle">Start: ${L.start}</button>${S.cube.phase !== "setup" ? `<button data-life="match">Match \u203a</button>` : ""}</div>
+    ${half("me")}</div>`;
+}
+
+function lifeAct(a, who) {
+  const L = S.life, p = who && L.p[who];
+  if (a === "start") { S.life = freshLife(S.cube.opp.trim()); S.view = "life"; S.menu = false; S.lifePanel = null; }   // from the cube screen
+  else if (a === "reset") { S.life = freshLife(L.oppName, L.start); S.lifePanel = null; }
+  else if (a === "cycle") { S.life = freshLife(L.oppName, L.start === 20 ? 30 : L.start === 30 ? 40 : 20); }
+  else if (a === "panel") S.lifePanel = S.lifePanel === who ? null : who;
+  else if (a === "monarch") { const on = !p.monarch; L.p.me.monarch = L.p.opp.monarch = false; p.monarch = on; }   // only one monarch
+  else if (a === "init") { const on = !p.init; L.p.me.init = L.p.opp.init = false; p.init = on; }                   // only one initiative
+  else if (a === "poison+") p.poison = Math.min(99, p.poison + 1);
+  else if (a === "poison-") p.poison = Math.max(0, p.poison - 1);
+  else if (a === "noimg") { S.lifeImg[who] = ""; saveLifeImg(); }
+  else if (a === "match") S.view = "cube";
+}
+
+// Life changes update only the numbers on screen (no full redraw), so holding a finger down stays smooth.
+function lifeChange(who, d) {
+  if (S.view !== "life") return;
+  S.life.p[who].life += d;
+  document.querySelectorAll("[data-lnum]").forEach(el => { el.textContent = S.life.p[el.dataset.lnum].life; });
+  save();
+}
+// Tap = 1. Hold = 5, repeating every half second while the finger stays down.
+let hold = null;
+document.addEventListener("pointerdown", e => {
+  const z = e.target.closest("[data-lz]");
+  if (!z) return;
+  const [who, sign] = z.dataset.lz.split(":"), delta = sign === "+" ? 1 : -1;
+  hold = {who, delta, fired: false};
+  hold.timer = setTimeout(() => {
+    hold.fired = true;
+    if (navigator.vibrate) navigator.vibrate(15);
+    lifeChange(who, delta * 5);
+    hold.repeat = setInterval(() => lifeChange(who, delta * 5), 500);
+  }, 450);
+});
+function endHold(e) {
+  if (!hold) return;
+  clearTimeout(hold.timer); clearInterval(hold.repeat);
+  if (!hold.fired && e.type === "pointerup") lifeChange(hold.who, hold.delta);
+  hold = null;
+}
+document.addEventListener("pointerup", endHold);
+document.addEventListener("pointercancel", endHold);
+document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("[data-lz]")) e.preventDefault(); });
+
+function pickLifeImage(file, who) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 800 / Math.max(im.width, im.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      S.lifeImg[who] = c.toDataURL("image/jpeg", 0.65);
+      saveLifeImg(); render();
+    };
+    im.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
 
 // ---------- STATS ----------
 const GUILDS = {WU:"Azorius", UB:"Dimir", BR:"Rakdos", RG:"Gruul", WG:"Selesnya", WB:"Orzhov", UR:"Izzet", BG:"Golgari", WR:"Boros", UG:"Simic",
@@ -449,14 +556,15 @@ function render() {
   const r = solve();
   const key = S.view + S.cube.phase + S.openCube + (S.ach ? "edit" : "");      // changes when we move to a different screen
   if (key !== lastKey) { lastKey = key; replay(["app", "barin"]); }
-  $("fab").style.display = S.view === "ach" && !S.ach ? "" : "none";   // the + button only on the list
+  $("fab").style.display = S.view === "ach" && !S.ach ? "" : "none";
+  document.body.classList.toggle("life", S.view === "life");   // the life counter uses the whole screen   // the + button only on the list
 
   const picker = `<div class="card"><span class="lbl">Colors in your deck</span><div class="picks">${COLORS.map(c =>
     `<button class="pick ${S[c.id].on ? "on" : ""}" style="--c:${c.hex}" data-toggle="${c.id}" aria-label="${c.name}" aria-pressed="${S[c.id].on}">${icon(c.id, 34)}</button>`).join("")}</div></div>`;
 
-  const titles = {mana: "Manabase", cube: "Cube", stats: "Statistics", ach: "Achievements", backup: "Backup"};
+  const titles = {mana: "Manabase", cube: "Cube", stats: "Statistics", ach: "Achievements", backup: "Backup", life: "Life counter"};
   const header = `<div class="topbar"><h1>${titles[S.view]}</h1><button class="burger" data-menu="1" aria-label="Menu">☰</button></div>` +
-    (S.menu ? `<div class="card menu">${[["mana", "Manabase solver"], ["cube", "Cube"], ["stats", "Statistics"], ["ach", "Achievements"], ["backup", "Backup"]].map(([v, n]) =>
+    (S.menu ? `<div class="card menu">${[["mana", "Manabase solver"], ["cube", "Cube"], ["life", "Life counter"], ["stats", "Statistics"], ["ach", "Achievements"], ["backup", "Backup"]].map(([v, n]) =>
       `<button data-view="${v}" class="${S.view === v ? "on" : ""}">${n}</button>`).join("")}</div>` : "");
 
   const settings = `<div class="card settings">
@@ -494,8 +602,8 @@ function render() {
     $("bar").style.display = "";
     return;
   }
-  if (S.view === "ach" || S.view === "backup") {
-    setHTML("app", S.view === "ach" ? renderAch() : renderBackup());
+  if (S.view === "ach" || S.view === "backup" || S.view === "life") {
+    setHTML("app", S.view === "ach" ? renderAch() : S.view === "life" ? renderLife() : renderBackup());
     $("bar").style.display = "none";
     return;
   }
@@ -522,7 +630,7 @@ function render() {
 const $ = id => document.getElementById(id);
 document.addEventListener("click", e => {
   // Color toggles, menu button and menu items are handled first.
-  const t = e.target.closest("[data-toggle],[data-view],[data-menu],[data-cc],[data-oc],[data-act],[data-open],[data-ed],[data-ec],[data-ach-act],[data-bk],[data-ctype],[data-ftype]");
+  const t = e.target.closest("[data-toggle],[data-view],[data-menu],[data-cc],[data-oc],[data-act],[data-open],[data-ed],[data-ec],[data-ach-act],[data-bk],[data-ctype],[data-ftype],[data-life]");
   if (t) {
     if (t.dataset.toggle) S[t.dataset.toggle].on = !S[t.dataset.toggle].on;
     if (t.dataset.view) { S.view = t.dataset.view; S.menu = false; S.openCube = null; S.edit = null; S.ach = null; S.backup = null; }
@@ -537,6 +645,7 @@ document.addEventListener("click", e => {
     if (t.dataset.bk) bkAct(t.dataset.bk);
     if (t.dataset.ctype) S.cube.type = t.dataset.ctype;
     if (t.dataset.ftype) toggleType(t.dataset.ftype);
+    if (t.dataset.life) lifeAct(t.dataset.life, t.dataset.who);
     render();
     return;
   }
