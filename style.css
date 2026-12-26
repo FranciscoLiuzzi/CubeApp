@@ -154,3 +154,6 @@ body.life #app.enter{animation:fadein .3s ease both}
 .lnum.bump{animation:bump .18s ease-out}
 .lpanel.slide{animation:slidein .2s ease both}
 .backdrop{animation:fadein .2s ease both}
+
+/* names sit at the centre, just off the middle line, clear of the floating buttons */
+.lname{left:50%;right:auto;top:30px;transform:translateX(-50%);max-width:calc(100% - 240px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:.95rem}

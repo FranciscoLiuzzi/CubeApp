@@ -697,3 +697,6 @@ document.addEventListener("click", e => {
   render();
 });
 render();
+
+// Register the service worker (offline support + lets Chrome offer "Install app").
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
